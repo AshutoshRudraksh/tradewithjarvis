@@ -33,6 +33,12 @@ export function TopMarketCompanies() {
 
   const { data: searchResults, isLoading: isSearching } = useQuery<CompanySearchResult[]>({
     queryKey: ['/api/companies/search', debouncedQuery],
+    queryFn: async () => {
+      if (!debouncedQuery) return [];
+      const response = await fetch(`/api/companies/search?q=${encodeURIComponent(debouncedQuery)}&limit=10`);
+      if (!response.ok) throw new Error('Failed to search companies');
+      return response.json();
+    },
     enabled: debouncedQuery.length > 0,
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
