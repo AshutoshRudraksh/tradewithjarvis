@@ -39,13 +39,34 @@ interface CryptoResponse {
 export class AlphaVantageService {
   private apiKey: string;
   private baseUrl = 'https://www.alphavantage.co/query';
+  private cache = new Map<string, { data: any; timestamp: number }>();
+  private cacheTimeout = 60000; // 1 minute cache
 
   constructor() {
     this.apiKey = process.env.ALPHA_VANTAGE_API_KEY || process.env.API_KEY || 'demo';
   }
 
+  private getCachedData(key: string): any | null {
+    const cached = this.cache.get(key);
+    if (cached && Date.now() - cached.timestamp < this.cacheTimeout) {
+      return cached.data;
+    }
+    return null;
+  }
+
+  private setCachedData(key: string, data: any): void {
+    this.cache.set(key, { data, timestamp: Date.now() });
+  }
+
   async getQuote(symbol: string): Promise<any> {
     try {
+      // Check cache first
+      const cacheKey = `quote_${symbol}`;
+      const cachedData = this.getCachedData(cacheKey);
+      if (cachedData) {
+        return cachedData;
+      }
+
       const url = `${this.baseUrl}?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${this.apiKey}`;
       const response = await fetch(url);
       const data: AlphaVantageResponse = await response.json();
@@ -60,7 +81,7 @@ export class AlphaVantageService {
       }
 
       const quote = data['Global Quote'];
-      return {
+      const result = {
         symbol: quote['01. symbol'],
         price: parseFloat(quote['05. price']),
         change: parseFloat(quote['09. change']),
@@ -71,6 +92,10 @@ export class AlphaVantageService {
         open: parseFloat(quote['02. open']),
         previousClose: parseFloat(quote['08. previous close'])
       };
+
+      // Cache the result
+      this.setCachedData(cacheKey, result);
+      return result;
     } catch (error) {
       console.error(`Error fetching quote for ${symbol}:`, error);
       return this.getFallbackData(symbol);
@@ -113,7 +138,7 @@ export class AlphaVantageService {
         return this.getFallbackIntradayData(symbol);
       }
 
-      const timeSeries = data[`Time Series (${interval})`];
+      const timeSeries = data['Time Series (5min)'];
       if (!timeSeries) {
         return this.getFallbackIntradayData(symbol);
       }

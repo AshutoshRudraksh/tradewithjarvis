@@ -98,12 +98,12 @@ export class WebSocketService {
   }
 
   private startRealTimeUpdates() {
-    // Update every 3 seconds
+    // Update every 30 seconds to conserve API calls
     this.updateInterval = setInterval(async () => {
       await this.updateMarketData();
       await this.updateSystemMetrics();
       await this.updatePortfolioMetrics();
-    }, 3000);
+    }, 30000);
   }
 
   private async updateMarketData() {
