@@ -27,8 +27,8 @@ export default function HologramDisplay({ portfolioMetrics, testId }: HologramDi
   };
 
   return (
-    <div className="relative h-48 hologram-container" data-testid={testId}>
-      <div className="hologram-chart w-full h-full rounded-lg flex items-center justify-center">
+    <div className="relative h-48 glass-panel rounded-lg" data-testid={testId}>
+      <div className="w-full h-full rounded-lg flex items-center justify-center p-6">
         <div className="text-center">
           <div className="text-6xl font-bold text-primary text-glow mb-2 font-orbitron" data-testid={`${testId}-total-value`}>
             {formatCurrency(portfolioMetrics?.totalValue)}
@@ -57,9 +57,6 @@ export default function HologramDisplay({ portfolioMetrics, testId }: HologramDi
             </div>
           </div>
         </div>
-        {/* Holographic ring effects */}
-        <div className="absolute inset-0 border-2 border-primary/30 rounded-full animate-ping opacity-75"></div>
-        <div className="absolute inset-4 border border-primary/50 rounded-full animate-pulse"></div>
       </div>
     </div>
   );

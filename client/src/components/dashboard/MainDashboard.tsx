@@ -58,10 +58,15 @@ export default function MainDashboard() {
         </div>
         <div className="text-right">
           <div className="text-4xl font-bold text-primary text-glow font-orbitron" data-testid="year-display">
-            2085
+            {new Date().getFullYear()}
           </div>
           <p className="text-xs text-muted-foreground" data-testid="era-subtitle">
-            Neural Network Era
+            {new Date().toLocaleDateString('en-US', { 
+              weekday: 'long', 
+              year: 'numeric', 
+              month: 'long', 
+              day: 'numeric' 
+            })}
           </p>
         </div>
       </div>
