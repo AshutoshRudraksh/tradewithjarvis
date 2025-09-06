@@ -12,6 +12,11 @@ import { ArrowUp, ArrowDown, BarChart3, TrendingUp, Activity, Shield, Cpu, Wifi 
 
 export default function MainDashboard() {
   const [watchlist, setWatchlist] = useState<string[]>([]);
+  const [tradeDialog, setTradeDialog] = useState<{
+    symbol: string;
+    action: 'buy' | 'sell';
+    price: number;
+  } | null>(null);
 
   const { data: portfolioMetrics } = useQuery<PortfolioMetrics>({
     queryKey: ['/api/portfolio-metrics'],
@@ -46,8 +51,19 @@ export default function MainDashboard() {
   };
 
   const handleTradeStock = (symbol: string, action: 'buy' | 'sell') => {
-    // This will be handled by the TradingPortfolio component's dialog
-    console.log(`Trade request: ${action} ${symbol}`);
+    // Get current price from market data
+    const asset = marketData.find(asset => asset.symbol === symbol);
+    const currentPrice = asset ? parseFloat(asset.price || '0') : 0;
+    
+    setTradeDialog({
+      symbol,
+      action,
+      price: currentPrice
+    });
+  };
+
+  const closeTradeDialog = () => {
+    setTradeDialog(null);
   };
 
   const getAssetBySymbol = (symbol: string) => {
@@ -356,7 +372,11 @@ export default function MainDashboard() {
         
         {/* Row 5: Trading & Portfolio Management */}
         <div className="col-span-12">
-          <TradingPortfolio />
+          <TradingPortfolio 
+            tradeDialog={tradeDialog}
+            onCloseTradeDialog={closeTradeDialog}
+            onOpenTradeDialog={setTradeDialog}
+          />
         </div>
         
         {/* Row 6: Market Intelligence & Tools */}

@@ -111,14 +111,23 @@ function TradeDialog({ symbol, action, currentPrice, isOpen, onClose, onTrade }:
   );
 }
 
-export function TradingPortfolio() {
-  const [portfolio, setPortfolio] = useState<PortfolioHolding[]>([]);
-  const [cashBalance, setCashBalance] = useState(100000); // Start with $100k virtual money
-  const [tradeDialog, setTradeDialog] = useState<{
+interface TradingPortfolioProps {
+  tradeDialog: {
     symbol: string;
     action: 'buy' | 'sell';
     price: number;
-  } | null>(null);
+  } | null;
+  onCloseTradeDialog: () => void;
+  onOpenTradeDialog: (dialog: {
+    symbol: string;
+    action: 'buy' | 'sell';
+    price: number;
+  }) => void;
+}
+
+export function TradingPortfolio({ tradeDialog, onCloseTradeDialog, onOpenTradeDialog }: TradingPortfolioProps) {
+  const [portfolio, setPortfolio] = useState<PortfolioHolding[]>([]);
+  const [cashBalance, setCashBalance] = useState(100000); // Start with $100k virtual money
   const { toast } = useToast();
 
   const { data: marketData = [] } = useQuery<any[]>({
@@ -397,7 +406,7 @@ export function TradingPortfolio() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setTradeDialog({
+                        onClick={() => onOpenTradeDialog({
                           symbol: holding.symbol,
                           action: 'buy',
                           price: holding.currentPrice
@@ -410,7 +419,7 @@ export function TradingPortfolio() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setTradeDialog({
+                        onClick={() => onOpenTradeDialog({
                           symbol: holding.symbol,
                           action: 'sell',
                           price: holding.currentPrice
@@ -436,7 +445,7 @@ export function TradingPortfolio() {
           action={tradeDialog.action}
           currentPrice={tradeDialog.price}
           isOpen={!!tradeDialog}
-          onClose={() => setTradeDialog(null)}
+          onClose={onCloseTradeDialog}
           onTrade={executeTrade}
         />
       )}
