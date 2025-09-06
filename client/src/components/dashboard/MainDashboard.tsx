@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import MetricCard from './MetricCard';
 import ChartContainer from './ChartContainer';
 import HologramDisplay from './HologramDisplay';
+import { TopMarketCompanies } from './TopMarketCompanies';
+import { MarketSectors } from './MarketSectors';
 import { PortfolioMetrics, SystemMetrics, MarketData } from '@/types/market';
 import { ArrowUp, ArrowDown, BarChart3, TrendingUp, Activity, Shield, Cpu, Wifi } from 'lucide-react';
 
@@ -320,6 +322,15 @@ export default function MainDashboard() {
               </div>
             }
           />
+        </div>
+        
+        {/* Row 5: Enhanced Market Intelligence */}
+        <div className="col-span-6">
+          <TopMarketCompanies />
+        </div>
+        
+        <div className="col-span-6">
+          <MarketSectors />
         </div>
       </div>
     </div>
