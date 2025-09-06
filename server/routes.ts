@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { webSocketService } from "./services/websocketService";
 import { alphaVantageService } from "./services/alphaVantageService";
 import { marketDataAggregator } from "./services/marketDataAggregator";
+import { companyFundamentalsService } from "./services/companyFundamentalsService";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // API Routes
@@ -64,6 +65,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to get market data health status" });
+    }
+  });
+
+  // Company search and fundamentals endpoints
+  app.get("/api/companies/search", async (req, res) => {
+    try {
+      const { q: query, limit = '10' } = req.query;
+      if (!query || typeof query !== 'string') {
+        return res.status(400).json({ error: "Query parameter 'q' is required" });
+      }
+      
+      const results = await companyFundamentalsService.searchCompanies(query, parseInt(limit as string));
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to search companies" });
+    }
+  });
+
+  app.get("/api/companies/:symbol/profile", async (req, res) => {
+    try {
+      const { symbol } = req.params;
+      const profile = await companyFundamentalsService.getCompanyProfile(symbol.toUpperCase());
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch company profile" });
+    }
+  });
+
+  app.get("/api/sectors/performance", async (req, res) => {
+    try {
+      const sectorData = await companyFundamentalsService.getSectorPerformance();
+      res.json(sectorData);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sector performance" });
+    }
+  });
+
+  app.get("/api/companies/symbols", async (req, res) => {
+    try {
+      const symbols = companyFundamentalsService.getAllSymbols();
+      res.json(symbols);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch company symbols" });
+    }
+  });
+
+  app.get("/api/sectors/:sector/companies", async (req, res) => {
+    try {
+      const { sector } = req.params;
+      const companies = companyFundamentalsService.getCompaniesBySector(sector);
+      res.json(companies);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch companies by sector" });
     }
   });
 
