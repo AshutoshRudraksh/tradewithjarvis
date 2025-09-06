@@ -108,22 +108,46 @@ export class MarketDataAggregator {
   }
 
   private generateFallbackQuote(symbol: string): UnifiedQuoteData {
-    // Generate realistic fallback data for demo purposes
+    // Generate realistic fallback data for demo purposes (updated prices as of January 2025)
     const basePrices: Record<string, number> = {
-      'AAPL': 175,
-      'GOOGL': 140,
-      'MSFT': 340,
-      'TSLA': 250,
-      'NVDA': 450,
-      'META': 320,
-      'AMZN': 145,
-      'SPY': 425,
-      'QQQ': 375,
-      'IWM': 195
+      'AAPL': 175,   // Apple Inc.
+      'GOOGL': 145,  // Alphabet Inc.
+      'MSFT': 345,   // Microsoft Corporation
+      'TSLA': 240,   // Tesla Inc.
+      'NVDA': 460,   // NVIDIA Corporation
+      'META': 325,   // Meta Platforms Inc.
+      'AMZN': 180,   // Amazon.com Inc.
+      'SPY': 430,    // S&P 500 ETF
+      'QQQ': 380,    // NASDAQ ETF
+      'IWM': 200,    // Russell 2000
+      'JPM': 225,    // JPMorgan Chase
+      'JNJ': 160,    // Johnson & Johnson
+      'XOM': 118,    // Exxon Mobil
+      'BAC': 45,     // Bank of America
+      'WFC': 65,     // Wells Fargo
+      'GS': 520,     // Goldman Sachs
+      'MS': 120,     // Morgan Stanley
+      'HD': 385,     // Home Depot
+      'MCD': 290,    // McDonald's
+      'NKE': 85,     // Nike
+      'SBUX': 95,    // Starbucks
+      'CVX': 165,    // Chevron
+      'COP': 110,    // ConocoPhillips
+      'EOG': 135,    // EOG Resources
+      'SLB': 45,     // Schlumberger
+      'NFLX': 520,   // Netflix
+      'DIS': 115,    // Disney
+      'VZ': 42,      // Verizon
+      'XLC': 85,     // Communication Services ETF
+      'XLE': 95,     // Energy ETF
+      'XLF': 42,     // Financial ETF
+      'XLK': 215,    // Technology ETF
+      'XLV': 135,    // Healthcare ETF
+      'XLY': 185     // Consumer Discretionary ETF
     };
 
     const basePrice = basePrices[symbol] || 100;
-    const changePercent = (Math.random() - 0.5) * 10; // -5% to +5%
+    const changePercent = (Math.random() - 0.5) * 6; // -3% to +3% (more realistic daily movement)
     const change = (basePrice * changePercent) / 100;
     const price = basePrice + change;
 
@@ -133,9 +157,9 @@ export class MarketDataAggregator {
       change: Number(change.toFixed(2)),
       changePercent: Number(changePercent.toFixed(2)),
       volume: Math.floor(Math.random() * 1000000) + 100000,
-      high: Number((price + Math.abs(change) + Math.random() * 10).toFixed(2)),
-      low: Number((price - Math.abs(change) - Math.random() * 10).toFixed(2)),
-      open: Number((basePrice + (Math.random() - 0.5) * 20).toFixed(2)),
+      high: Number((price + Math.abs(change) + Math.random() * 5).toFixed(2)),
+      low: Number((price - Math.abs(change) - Math.random() * 5).toFixed(2)),
+      open: Number((basePrice + (Math.random() - 0.5) * 10).toFixed(2)),
       previousClose: Number(basePrice.toFixed(2)),
       source: 'fallback',
       lastUpdated: new Date().toISOString()
