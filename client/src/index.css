@@ -1,0 +1,216 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Cyberpunk color system */
+  --cyber-bg: hsl(224, 37%, 8%);
+  --cyber-bg-secondary: hsl(228, 20%, 15%);
+  --cyber-panel: hsla(228, 20%, 15%, 0.6);
+  --cyber-panel-border: hsla(194, 100%, 50%, 0.3);
+  --cyber-cyan: hsl(194, 100%, 50%);
+  --cyber-teal: hsl(174, 100%, 50%);
+  --cyber-blue: hsl(214, 100%, 50%);
+  --cyber-purple: hsl(248, 85%, 63%);
+  --cyber-red: hsl(350, 89%, 60%);
+  --cyber-green: hsl(147, 100%, 56%);
+  --cyber-yellow: hsl(48, 100%, 50%);
+  
+  /* Theme variables */
+  --background: hsl(224, 37%, 8%);
+  --foreground: hsl(194, 100%, 85%);
+  --card: hsl(228, 9.8%, 10%);
+  --card-foreground: hsl(194, 100%, 85%);
+  --popover: hsl(224, 37%, 8%);
+  --popover-foreground: hsl(194, 100%, 85%);
+  --primary: hsl(194, 100%, 50%);
+  --primary-foreground: hsl(224, 37%, 8%);
+  --secondary: hsl(224, 20%, 15%);
+  --secondary-foreground: hsl(194, 100%, 85%);
+  --muted: hsl(0, 0%, 9.4%);
+  --muted-foreground: hsl(194, 30%, 60%);
+  --accent: hsl(194, 100%, 50%);
+  --accent-foreground: hsl(224, 37%, 8%);
+  --destructive: hsl(350, 89%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(210, 5.26%, 14.9%);
+  --input: hsl(207, 27.66%, 18.43%);
+  --ring: hsl(194, 100%, 50%);
+  --chart-1: hsl(194, 100%, 50%);
+  --chart-2: hsl(147, 100%, 56%);
+  --chart-3: hsl(48, 100%, 50%);
+  --chart-4: hsl(147, 78%, 42%);
+  --chart-5: hsl(341, 75%, 51%);
+  --sidebar: hsl(228, 9.8%, 10%);
+  --sidebar-foreground: hsl(0, 0%, 85.1%);
+  --sidebar-primary: hsl(194, 100%, 50%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(205, 70%, 7.84%);
+  --sidebar-accent-foreground: hsl(203, 87.6%, 52.55%);
+  --sidebar-border: hsl(205, 15.79%, 26.08%);
+  --sidebar-ring: hsl(194, 100%, 50%);
+  --font-sans: 'Inter', sans-serif;
+  --font-serif: 'Orbitron', serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --radius: 1rem;
+}
+
+.dark {
+  --background: hsl(224, 37%, 8%);
+  --foreground: hsl(194, 100%, 85%);
+  --card: hsl(228, 9.8%, 10%);
+  --card-foreground: hsl(194, 100%, 85%);
+  --popover: hsl(224, 37%, 8%);
+  --popover-foreground: hsl(194, 100%, 85%);
+  --primary: hsl(194, 100%, 50%);
+  --primary-foreground: hsl(224, 37%, 8%);
+  --secondary: hsl(224, 20%, 15%);
+  --secondary-foreground: hsl(194, 100%, 85%);
+  --muted: hsl(0, 0%, 9.4%);
+  --muted-foreground: hsl(194, 30%, 60%);
+  --accent: hsl(194, 100%, 50%);
+  --accent-foreground: hsl(224, 37%, 8%);
+  --destructive: hsl(350, 89%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(210, 5.26%, 14.9%);
+  --input: hsl(207, 27.66%, 18.43%);
+  --ring: hsl(194, 100%, 50%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased;
+    background: linear-gradient(135deg, var(--cyber-bg) 0%, #0d1421 50%, #0a0f1c 100%);
+    color: var(--foreground);
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: var(--cyber-panel);
+    border: 1px solid var(--cyber-panel-border);
+    backdrop-filter: blur(10px);
+    box-shadow: 
+      0 8px 32px rgba(0, 212, 255, 0.1),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  
+  .glow-border {
+    box-shadow: 
+      0 0 20px rgba(0, 212, 255, 0.3),
+      inset 0 0 20px rgba(0, 212, 255, 0.1);
+    border: 1px solid var(--cyber-cyan);
+  }
+  
+  .text-glow {
+    text-shadow: 0 0 10px currentColor;
+  }
+  
+  .metric-card {
+    background: var(--cyber-panel);
+    border: 1px solid var(--cyber-panel-border);
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+  }
+  
+  .metric-card:hover {
+    border-color: var(--cyber-cyan);
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+    transform: translateY(-2px);
+  }
+  
+  .agent-avatar {
+    background: radial-gradient(circle, var(--cyber-cyan) 0%, var(--cyber-blue) 100%);
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+  }
+  
+  .chart-container {
+    background: var(--cyber-panel);
+    border: 1px solid var(--cyber-panel-border);
+    backdrop-filter: blur(10px);
+  }
+  
+  .hologram-container {
+    perspective: 1000px;
+    transform-style: preserve-3d;
+  }
+  
+  .hologram-chart {
+    background: radial-gradient(ellipse at center, rgba(0, 212, 255, 0.1) 0%, transparent 70%);
+    position: relative;
+  }
+  
+  .hologram-chart::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    right: -50%;
+    bottom: -50%;
+    background: conic-gradient(from 0deg, transparent, rgba(0, 212, 255, 0.1), transparent);
+    animation: hologram 4s linear infinite;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  
+  .cyber-button {
+    background: linear-gradient(45deg, var(--cyber-cyan), var(--cyber-blue));
+    border: none;
+    color: var(--cyber-bg);
+    transition: all 0.3s ease;
+  }
+  
+  .cyber-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px rgba(0, 212, 255, 0.3);
+  }
+}
+
+@layer utilities {
+  .animate-pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite alternate;
+  }
+  
+  .animate-data-flow {
+    animation: data-flow 3s ease-in-out infinite;
+  }
+  
+  .animate-hologram {
+    animation: hologram 4s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse-glow {
+  from { 
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.3); 
+  }
+  to { 
+    box-shadow: 0 0 30px rgba(0, 212, 255, 0.6), 0 0 40px rgba(0, 255, 204, 0.3); 
+  }
+}
+
+@keyframes data-flow {
+  0%, 100% { 
+    transform: translateX(0) scale(1); 
+    opacity: 0.7; 
+  }
+  50% { 
+    transform: translateX(10px) scale(1.05); 
+    opacity: 1; 
+  }
+}
+
+@keyframes hologram {
+  from { 
+    transform: rotate(0deg); 
+  }
+  to { 
+    transform: rotate(360deg); 
+  }
+}
