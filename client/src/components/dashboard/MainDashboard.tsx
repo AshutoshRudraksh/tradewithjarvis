@@ -1,13 +1,18 @@
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import MetricCard from './MetricCard';
 import ChartContainer from './ChartContainer';
 import HologramDisplay from './HologramDisplay';
 import { TopMarketCompanies } from './TopMarketCompanies';
 import { MarketSectors } from './MarketSectors';
+import { CompanySymbols } from './CompanySymbols';
+import { TradingPortfolio } from './TradingPortfolio';
 import { PortfolioMetrics, SystemMetrics, MarketData } from '@/types/market';
 import { ArrowUp, ArrowDown, BarChart3, TrendingUp, Activity, Shield, Cpu, Wifi } from 'lucide-react';
 
 export default function MainDashboard() {
+  const [watchlist, setWatchlist] = useState<string[]>([]);
+
   const { data: portfolioMetrics } = useQuery<PortfolioMetrics>({
     queryKey: ['/api/portfolio-metrics'],
   });
@@ -19,6 +24,31 @@ export default function MainDashboard() {
   const { data: marketData = [] } = useQuery<MarketData[]>({
     queryKey: ['/api/market-data'],
   });
+
+  // Load watchlist from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('trading-watchlist');
+    if (saved) {
+      try {
+        setWatchlist(JSON.parse(saved));
+      } catch (error) {
+        console.error('Failed to load watchlist:', error);
+      }
+    }
+  }, []);
+
+  const addToWatchlist = (symbol: string) => {
+    if (!watchlist.includes(symbol)) {
+      const newWatchlist = [...watchlist, symbol];
+      setWatchlist(newWatchlist);
+      localStorage.setItem('trading-watchlist', JSON.stringify(newWatchlist));
+    }
+  };
+
+  const handleTradeStock = (symbol: string, action: 'buy' | 'sell') => {
+    // This will be handled by the TradingPortfolio component's dialog
+    console.log(`Trade request: ${action} ${symbol}`);
+  };
 
   const getAssetBySymbol = (symbol: string) => {
     return marketData.find(asset => asset.symbol === symbol || asset.symbol.includes(symbol));
@@ -324,12 +354,25 @@ export default function MainDashboard() {
           />
         </div>
         
-        {/* Row 5: Enhanced Market Intelligence */}
-        <div className="col-span-6">
+        {/* Row 5: Trading & Portfolio Management */}
+        <div className="col-span-12">
+          <TradingPortfolio />
+        </div>
+        
+        {/* Row 6: Market Intelligence & Tools */}
+        <div className="col-span-4">
+          <CompanySymbols 
+            onAddToWatchlist={addToWatchlist}
+            onTradeStock={handleTradeStock}
+            watchlist={watchlist}
+          />
+        </div>
+        
+        <div className="col-span-4">
           <TopMarketCompanies />
         </div>
         
-        <div className="col-span-6">
+        <div className="col-span-4">
           <MarketSectors />
         </div>
       </div>

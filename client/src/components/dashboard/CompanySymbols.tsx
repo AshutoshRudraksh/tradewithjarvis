@@ -28,7 +28,7 @@ export function CompanySymbols({ onAddToWatchlist, onTradeStock, watchlist }: Co
     staleTime: 10 * 60 * 1000, // 10 minutes
   });
 
-  const { data: marketData = [] } = useQuery({
+  const { data: marketData = [] } = useQuery<any[]>({
     queryKey: ['/api/market-data'],
     refetchInterval: 30000, // 30 seconds
   });

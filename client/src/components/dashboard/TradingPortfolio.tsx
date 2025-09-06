@@ -121,7 +121,7 @@ export function TradingPortfolio() {
   } | null>(null);
   const { toast } = useToast();
 
-  const { data: marketData = [] } = useQuery({
+  const { data: marketData = [] } = useQuery<any[]>({
     queryKey: ['/api/market-data'],
     refetchInterval: 30000,
   });
