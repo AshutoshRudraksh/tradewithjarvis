@@ -47,7 +47,22 @@ function TradeDialog({ symbol, action, currentPrice, isOpen, onClose, onTrade }:
 
   const handleSubmit = () => {
     if (!shares || !price) return;
-    onTrade(symbol, action, parseFloat(shares), parseFloat(price));
+    
+    const shareCount = parseFloat(shares);
+    const priceValue = parseFloat(price);
+    
+    // Validate inputs
+    if (shareCount <= 0) {
+      alert('Please enter a valid number of shares');
+      return;
+    }
+    
+    if (priceValue <= 0) {
+      alert('Please enter a valid price greater than $0');
+      return;
+    }
+    
+    onTrade(symbol, action, shareCount, priceValue);
     onClose();
     setShares('');
     setPrice(currentPrice.toString());
