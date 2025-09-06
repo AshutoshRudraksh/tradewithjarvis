@@ -1,6 +1,7 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { storage } from '../storage';
 import { alphaVantageService } from './alphaVantageService';
+import { marketDataAggregator } from './marketDataAggregator';
 
 interface WebSocketMessage {
   type: string;
@@ -87,7 +88,7 @@ export class WebSocketService {
   private async handleChartDataRequest(ws: WebSocket, data: any) {
     try {
       const { symbol, interval } = data;
-      const chartData = await alphaVantageService.getIntradayData(symbol, interval);
+      const chartData = await marketDataAggregator.getIntradayData(symbol, interval);
       this.sendToClient(ws, { 
         type: 'chart-data', 
         data: { symbol, chartData } 
@@ -111,37 +112,55 @@ export class WebSocketService {
       const symbols = ['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA'];
       const cryptoSymbols = ['BTC', 'ETH', 'ADA', 'SOL'];
       
-      // Update stock data
+      // Get bulk quotes efficiently using aggregator
+      const allSymbols = [...symbols, ...cryptoSymbols];
+      console.log('Updating market data for symbols:', allSymbols);
+      
+      // Update stock data using aggregator
       for (const symbol of symbols) {
-        const quote = await alphaVantageService.getQuote(symbol);
-        await storage.createOrUpdateMarketData({
-          symbol: quote.symbol,
-          name: this.getCompanyName(symbol),
-          price: quote.price.toString(),
-          change: quote.change.toString(),
-          changePercent: quote.changePercent.toString(),
-          volume: quote.volume.toString(),
-          marketCap: (quote.price * quote.volume * 1000).toString()
-        });
+        try {
+          const quote = await marketDataAggregator.getQuote(symbol);
+          console.log(`Updated ${symbol}: $${quote.price} (${quote.changePercent}%) from ${quote.source}`);
+          
+          await storage.createOrUpdateMarketData({
+            symbol: quote.symbol,
+            name: this.getCompanyName(symbol),
+            price: quote.price.toString(),
+            change: quote.change.toString(),
+            changePercent: quote.changePercent.toString(),
+            volume: quote.volume.toString(),
+            marketCap: (quote.price * quote.volume * 1000).toString()
+          });
+        } catch (error) {
+          console.error(`Failed to update ${symbol}:`, error);
+        }
       }
       
-      // Update crypto data
+      // Update crypto data (fallback to Alpha Vantage for crypto since Polygon's crypto requires paid plan)
       for (const symbol of cryptoSymbols) {
-        const quote = await alphaVantageService.getCryptoQuote(symbol);
-        await storage.createOrUpdateMarketData({
-          symbol: quote.symbol,
-          name: this.getCryptoName(symbol),
-          price: quote.price.toString(),
-          change: quote.change.toString(),
-          changePercent: quote.changePercent.toString(),
-          volume: "0",
-          marketCap: "0"
-        });
+        try {
+          const quote = await alphaVantageService.getCryptoQuote(symbol);
+          await storage.createOrUpdateMarketData({
+            symbol: quote.symbol,
+            name: this.getCryptoName(symbol),
+            price: quote.price.toString(),
+            change: quote.change.toString(),
+            changePercent: quote.changePercent.toString(),
+            volume: "0",
+            marketCap: "0"
+          });
+        } catch (error) {
+          console.error(`Failed to update crypto ${symbol}:`, error);
+        }
       }
       
       // Broadcast updated market data
       const marketData = await storage.getAllMarketData();
       this.broadcast({ type: 'market-data', data: marketData });
+      
+      // Log aggregator status for monitoring
+      const status = await marketDataAggregator.healthCheck();
+      console.log(`Market data aggregator status: ${status.status}`);
     } catch (error) {
       console.error('Error updating market data:', error);
     }

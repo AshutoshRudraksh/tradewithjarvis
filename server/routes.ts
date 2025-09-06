@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { webSocketService } from "./services/websocketService";
 import { alphaVantageService } from "./services/alphaVantageService";
+import { marketDataAggregator } from "./services/marketDataAggregator";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // API Routes
@@ -46,10 +47,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { symbol } = req.params;
       const { interval = '5min' } = req.query;
-      const chartData = await alphaVantageService.getIntradayData(symbol, interval as string);
+      const chartData = await marketDataAggregator.getIntradayData(symbol, interval as string);
       res.json(chartData);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch chart data" });
+    }
+  });
+
+  app.get("/api/market-data/health", async (req, res) => {
+    try {
+      const healthCheck = await marketDataAggregator.healthCheck();
+      const providerStatus = marketDataAggregator.getProviderStatus();
+      res.json({
+        ...healthCheck,
+        providers: providerStatus
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get market data health status" });
     }
   });
 
