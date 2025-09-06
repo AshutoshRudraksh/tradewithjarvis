@@ -121,6 +121,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/companies/watchlist", async (req, res) => {
+    try {
+      const { symbols } = req.query;
+      if (!symbols || typeof symbols !== 'string') {
+        return res.json([]);
+      }
+      
+      const symbolList = symbols.split(',');
+      const watchlistData = await Promise.allSettled(
+        symbolList.map(async (symbol) => {
+          try {
+            const [profile, quote] = await Promise.all([
+              companyFundamentalsService.getCompanyProfile(symbol),
+              marketDataAggregator.getQuote(symbol)
+            ]);
+            
+            return {
+              ...profile,
+              currentPrice: quote.price,
+              changePercent: quote.changePercent
+            };
+          } catch (error) {
+            console.error(`Error fetching watchlist data for ${symbol}:`, error);
+            // Return basic data if individual symbol fails
+            return {
+              symbol,
+              name: `${symbol} Corporation`,
+              sector: 'Unknown',
+              source: 'local' as const,
+              lastUpdated: new Date().toISOString(),
+              currentPrice: 0,
+              changePercent: 0
+            };
+          }
+        })
+      );
+      
+      const validData = watchlistData
+        .filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled')
+        .map(result => result.value);
+      
+      res.json(validData);
+    } catch (error) {
+      console.error('Error fetching watchlist:', error);
+      res.status(500).json({ error: "Failed to fetch watchlist data" });
+    }
+  });
+
   app.post("/api/agents/:id/update", async (req, res) => {
     try {
       const { id } = req.params;

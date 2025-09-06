@@ -38,7 +38,13 @@ export function TopMarketCompanies() {
   });
 
   const { data: watchlistData, isLoading: isWatchlistLoading } = useQuery<WatchlistCompany[]>({
-    queryKey: ['/api/companies/watchlist'],
+    queryKey: ['/api/companies/watchlist', watchlist.join(',')],
+    queryFn: async () => {
+      if (watchlist.length === 0) return [];
+      const response = await fetch(`/api/companies/watchlist?symbols=${watchlist.join(',')}`);
+      if (!response.ok) throw new Error('Failed to fetch watchlist');
+      return response.json();
+    },
     enabled: watchlist.length > 0,
     refetchInterval: 30000, // Refresh every 30 seconds
     select: (data) => data || []
