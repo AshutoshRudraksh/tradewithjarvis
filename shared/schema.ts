@@ -1,12 +1,70 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, decimal, timestamp, boolean, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, decimal, timestamp, boolean, integer, index, jsonb } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Session storage table for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table compatible with Replit Auth
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// User portfolios - each user has one portfolio
+export const userPortfolios = pgTable("user_portfolios", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  balance: decimal("balance", { precision: 15, scale: 2 }).default("100000.00"), // Starting balance
+  totalValue: decimal("total_value", { precision: 15, scale: 2 }).default("100000.00"),
+  totalGainLoss: decimal("total_gain_loss", { precision: 15, scale: 2 }).default("0.00"),
+  totalGainLossPercent: decimal("total_gain_loss_percent", { precision: 8, scale: 4 }).default("0.00"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Portfolio holdings - individual positions for each user
+export const portfolioHoldings = pgTable("portfolio_holdings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  portfolioId: varchar("portfolio_id").notNull().references(() => userPortfolios.id, { onDelete: "cascade" }),
+  symbol: text("symbol").notNull(),
+  companyName: text("company_name").notNull(),
+  shares: decimal("shares", { precision: 15, scale: 8 }).notNull(),
+  averageCost: decimal("average_cost", { precision: 12, scale: 2 }).notNull(),
+  currentPrice: decimal("current_price", { precision: 12, scale: 2 }).notNull(),
+  totalValue: decimal("total_value", { precision: 15, scale: 2 }).notNull(),
+  gainLoss: decimal("gain_loss", { precision: 15, scale: 2 }).notNull(),
+  gainLossPercent: decimal("gain_loss_percent", { precision: 8, scale: 4 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Trading history - all buy/sell transactions
+export const tradingHistory = pgTable("trading_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  portfolioId: varchar("portfolio_id").notNull().references(() => userPortfolios.id, { onDelete: "cascade" }),
+  symbol: text("symbol").notNull(),
+  companyName: text("company_name").notNull(),
+  type: text("type").notNull(), // "buy" or "sell"
+  shares: decimal("shares", { precision: 15, scale: 8 }).notNull(),
+  price: decimal("price", { precision: 12, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 15, scale: 2 }).notNull(),
+  timestamp: timestamp("timestamp").defaultNow(),
 });
 
 export const aiAgents = pgTable("ai_agents", {
@@ -55,9 +113,59 @@ export const systemMetrics = pgTable("system_metrics", {
   lastUpdated: timestamp("last_updated").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Define relations between tables
+export const usersRelations = relations(users, ({ one }) => ({
+  portfolio: one(userPortfolios, {
+    fields: [users.id],
+    references: [userPortfolios.userId],
+  }),
+}));
+
+export const userPortfoliosRelations = relations(userPortfolios, ({ one, many }) => ({
+  user: one(users, {
+    fields: [userPortfolios.userId],
+    references: [users.id],
+  }),
+  holdings: many(portfolioHoldings),
+  trades: many(tradingHistory),
+}));
+
+export const portfolioHoldingsRelations = relations(portfolioHoldings, ({ one }) => ({
+  portfolio: one(userPortfolios, {
+    fields: [portfolioHoldings.portfolioId],
+    references: [userPortfolios.id],
+  }),
+}));
+
+export const tradingHistoryRelations = relations(tradingHistory, ({ one }) => ({
+  portfolio: one(userPortfolios, {
+    fields: [tradingHistory.portfolioId],
+    references: [userPortfolios.id],
+  }),
+}));
+
+// Insert schemas for all tables
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUserPortfolioSchema = createInsertSchema(userPortfolios).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPortfolioHoldingSchema = createInsertSchema(portfolioHoldings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTradingHistorySchema = createInsertSchema(tradingHistory).omit({
+  id: true,
+  timestamp: true,
 });
 
 export const insertAiAgentSchema = createInsertSchema(aiAgents).omit({
@@ -80,8 +188,20 @@ export const insertSystemMetricsSchema = createInsertSchema(systemMetrics).omit(
   lastUpdated: true,
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+// Type definitions
 export type User = typeof users.$inferSelect;
+export type UpsertUser = typeof users.$inferInsert; // For Replit Auth upsert operations
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type UserPortfolio = typeof userPortfolios.$inferSelect;
+export type InsertUserPortfolio = z.infer<typeof insertUserPortfolioSchema>;
+
+export type PortfolioHolding = typeof portfolioHoldings.$inferSelect;
+export type InsertPortfolioHolding = z.infer<typeof insertPortfolioHoldingSchema>;
+
+export type TradingHistory = typeof tradingHistory.$inferSelect;
+export type InsertTradingHistory = z.infer<typeof insertTradingHistorySchema>;
+
 export type AiAgent = typeof aiAgents.$inferSelect;
 export type InsertAiAgent = z.infer<typeof insertAiAgentSchema>;
 export type MarketData = typeof marketData.$inferSelect;
