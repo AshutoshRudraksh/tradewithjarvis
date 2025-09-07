@@ -1,6 +1,13 @@
 import { 
   type User, 
+  type UpsertUser,
   type InsertUser, 
+  type UserPortfolio,
+  type InsertUserPortfolio,
+  type PortfolioHolding,
+  type InsertPortfolioHolding,
+  type TradingHistory,
+  type InsertTradingHistory,
   type AiAgent, 
   type InsertAiAgent,
   type MarketData,
@@ -10,13 +17,38 @@ import {
   type SystemMetrics,
   type InsertSystemMetrics
 } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { db } from "./db";
+import { 
+  users, 
+  userPortfolios, 
+  portfolioHoldings, 
+  tradingHistory, 
+  aiAgents, 
+  marketData, 
+  portfolioMetrics, 
+  systemMetrics 
+} from "@shared/schema";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
-  // User operations
+  // User operations - mandatory for Replit Auth
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
+  // Portfolio operations
+  getUserPortfolio(userId: string): Promise<UserPortfolio | undefined>;
+  createUserPortfolio(portfolio: InsertUserPortfolio): Promise<UserPortfolio>;
+  updateUserPortfolio(portfolioId: string, updates: Partial<UserPortfolio>): Promise<UserPortfolio | undefined>;
+  
+  // Portfolio holdings operations
+  getPortfolioHoldings(portfolioId: string): Promise<PortfolioHolding[]>;
+  getPortfolioHolding(portfolioId: string, symbol: string): Promise<PortfolioHolding | undefined>;
+  createOrUpdateHolding(holding: InsertPortfolioHolding): Promise<PortfolioHolding>;
+  deleteHolding(portfolioId: string, symbol: string): Promise<boolean>;
+  
+  // Trading history operations
+  getTradingHistory(portfolioId: string): Promise<TradingHistory[]>;
+  addTrade(trade: InsertTradingHistory): Promise<TradingHistory>;
   
   // AI Agent operations
   getAllAiAgents(): Promise<AiAgent[]>;
@@ -40,182 +72,258 @@ export interface IStorage {
   updateSystemMetrics(metrics: InsertSystemMetrics): Promise<SystemMetrics>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private aiAgents: Map<string, AiAgent>;
-  private marketDataMap: Map<string, MarketData>;
-  private portfolioMetrics: PortfolioMetrics | undefined;
-  private systemMetrics: SystemMetrics | undefined;
-
+export class DatabaseStorage implements IStorage {
   constructor() {
-    this.users = new Map();
-    this.aiAgents = new Map();
-    this.marketDataMap = new Map();
-    this.portfolioMetrics = undefined;
-    this.systemMetrics = undefined;
-    
     // Initialize with default data
     this.initializeDefaultData();
   }
 
   private async initializeDefaultData() {
-    // Create default AI agents
-    const defaultAgents: InsertAiAgent[] = [
-      { name: "Markes", type: "Active", status: "online", performance: "85.4", isActive: true, orders: 12 },
-      { name: "Neural Trader", type: "Learning", status: "learning", performance: "72.1", isActive: true, orders: 0 },
-      { name: "Quantum Executor", type: "Executing", status: "executing", performance: "91.2", isActive: true, orders: 8 },
-      { name: "Stream Monitor", type: "Streaming", status: "online", performance: "95.8", isActive: true, orders: 0 },
-      { name: "Backup Agent", type: "Dormant", status: "offline", performance: "0", isActive: false, orders: 0 },
-    ];
+    try {
+      // Check if AI agents already exist
+      const existingAgents = await this.getAllAiAgents();
+      if (existingAgents.length === 0) {
+        // Create default AI agents
+        const defaultAgents: InsertAiAgent[] = [
+          { name: "Markes", type: "Active", status: "online", performance: "85.4", isActive: true, orders: 12 },
+          { name: "Neural Trader", type: "Learning", status: "learning", performance: "72.1", isActive: true, orders: 0 },
+          { name: "Quantum Executor", type: "Executing", status: "executing", performance: "91.2", isActive: true, orders: 8 },
+          { name: "Stream Monitor", type: "Streaming", status: "online", performance: "95.8", isActive: true, orders: 0 },
+          { name: "Backup Agent", type: "Dormant", status: "offline", performance: "0", isActive: false, orders: 0 },
+        ];
 
-    for (const agent of defaultAgents) {
-      await this.createAiAgent(agent);
+        for (const agent of defaultAgents) {
+          await this.createAiAgent(agent);
+        }
+      }
+
+      // Initialize portfolio metrics if not exists
+      const existingPortfolioMetrics = await this.getLatestPortfolioMetrics();
+      if (!existingPortfolioMetrics) {
+        await this.updatePortfolioMetrics({
+          totalValue: "2400000.00",
+          dayChange: "18.7",
+          dayChangePercent: "18.7",
+          activeTrades: 847,
+          successRate: "98.2",
+          winRate: "82.0",
+          riskScore: "3.2"
+        });
+      }
+
+      // Initialize system metrics if not exists
+      const existingSystemMetrics = await this.getLatestSystemMetrics();
+      if (!existingSystemMetrics) {
+        await this.updateSystemMetrics({
+          cpuUsage: "34.0",
+          memoryUsage: "52.0",
+          networkIO: "78.0",
+          websocketConnections: 1247,
+          updatesPerMinute: 10200,
+          cacheHitRate: "99.8"
+        });
+      }
+    } catch (error) {
+      console.error("Error initializing default data:", error);
     }
-
-    // Initialize portfolio metrics
-    await this.updatePortfolioMetrics({
-      totalValue: "2400000.00",
-      dayChange: "18.7",
-      dayChangePercent: "18.7",
-      activeTrades: 847,
-      successRate: "98.2",
-      winRate: "82.0",
-      riskScore: "3.2"
-    });
-
-    // Initialize system metrics
-    await this.updateSystemMetrics({
-      cpuUsage: "34.0",
-      memoryUsage: "52.0",
-      networkIO: "78.0",
-      websocketConnections: 1247,
-      updatesPerMinute: 10200,
-      cacheHitRate: "99.8"
-    });
   }
 
+  // User operations - mandatory for Replit Auth
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
 
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // Portfolio operations
+  async getUserPortfolio(userId: string): Promise<UserPortfolio | undefined> {
+    const [portfolio] = await db.select().from(userPortfolios).where(eq(userPortfolios.userId, userId));
+    return portfolio;
+  }
+
+  async createUserPortfolio(portfolio: InsertUserPortfolio): Promise<UserPortfolio> {
+    const [newPortfolio] = await db.insert(userPortfolios).values(portfolio).returning();
+    return newPortfolio;
+  }
+
+  async updateUserPortfolio(portfolioId: string, updates: Partial<UserPortfolio>): Promise<UserPortfolio | undefined> {
+    const [updated] = await db
+      .update(userPortfolios)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userPortfolios.id, portfolioId))
+      .returning();
+    return updated;
+  }
+
+  // Portfolio holdings operations
+  async getPortfolioHoldings(portfolioId: string): Promise<PortfolioHolding[]> {
+    return await db.select().from(portfolioHoldings).where(eq(portfolioHoldings.portfolioId, portfolioId));
+  }
+
+  async getPortfolioHolding(portfolioId: string, symbol: string): Promise<PortfolioHolding | undefined> {
+    const [holding] = await db
+      .select()
+      .from(portfolioHoldings)
+      .where(and(eq(portfolioHoldings.portfolioId, portfolioId), eq(portfolioHoldings.symbol, symbol)));
+    return holding;
+  }
+
+  async createOrUpdateHolding(holding: InsertPortfolioHolding): Promise<PortfolioHolding> {
+    const [result] = await db
+      .insert(portfolioHoldings)
+      .values(holding)
+      .onConflictDoUpdate({
+        target: [portfolioHoldings.portfolioId, portfolioHoldings.symbol],
+        set: {
+          ...holding,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async deleteHolding(portfolioId: string, symbol: string): Promise<boolean> {
+    const result = await db
+      .delete(portfolioHoldings)
+      .where(and(eq(portfolioHoldings.portfolioId, portfolioId), eq(portfolioHoldings.symbol, symbol)));
+    return (result.rowCount || 0) > 0;
+  }
+
+  // Trading history operations
+  async getTradingHistory(portfolioId: string): Promise<TradingHistory[]> {
+    return await db
+      .select()
+      .from(tradingHistory)
+      .where(eq(tradingHistory.portfolioId, portfolioId))
+      .orderBy(desc(tradingHistory.timestamp));
+  }
+
+  async addTrade(trade: InsertTradingHistory): Promise<TradingHistory> {
+    const [newTrade] = await db.insert(tradingHistory).values(trade).returning();
+    return newTrade;
+  }
+
+  // AI Agent operations
   async getAllAiAgents(): Promise<AiAgent[]> {
-    return Array.from(this.aiAgents.values());
+    return await db.select().from(aiAgents);
   }
 
   async getAiAgent(id: string): Promise<AiAgent | undefined> {
-    return this.aiAgents.get(id);
+    const [agent] = await db.select().from(aiAgents).where(eq(aiAgents.id, id));
+    return agent;
   }
 
   async createAiAgent(insertAgent: InsertAiAgent): Promise<AiAgent> {
-    const id = randomUUID();
-    const agent: AiAgent = { 
-      ...insertAgent, 
-      id, 
-      lastActivity: new Date().toISOString() 
-    };
-    this.aiAgents.set(id, agent);
+    const [agent] = await db.insert(aiAgents).values(insertAgent).returning();
     return agent;
   }
 
   async updateAiAgent(id: string, updates: Partial<AiAgent>): Promise<AiAgent | undefined> {
-    const agent = this.aiAgents.get(id);
-    if (!agent) return undefined;
-    
-    const updatedAgent = { 
-      ...agent, 
-      ...updates, 
-      lastActivity: new Date().toISOString() 
-    };
-    this.aiAgents.set(id, updatedAgent);
-    return updatedAgent;
+    const [updated] = await db
+      .update(aiAgents)
+      .set({ ...updates, lastActivity: new Date() })
+      .where(eq(aiAgents.id, id))
+      .returning();
+    return updated;
   }
 
+  // Market Data operations
   async getAllMarketData(): Promise<MarketData[]> {
-    return Array.from(this.marketDataMap.values());
+    return await db.select().from(marketData);
   }
 
   async getMarketDataBySymbol(symbol: string): Promise<MarketData | undefined> {
-    return this.marketDataMap.get(symbol);
-  }
-
-  async createOrUpdateMarketData(insertData: InsertMarketData): Promise<MarketData> {
-    const existing = this.marketDataMap.get(insertData.symbol);
-    const id = existing?.id || randomUUID();
-    
-    const data: MarketData = {
-      ...insertData,
-      id,
-      lastUpdated: new Date().toISOString()
-    };
-    
-    this.marketDataMap.set(insertData.symbol, data);
+    const [data] = await db.select().from(marketData).where(eq(marketData.symbol, symbol));
     return data;
   }
 
+  async createOrUpdateMarketData(insertData: InsertMarketData): Promise<MarketData> {
+    const [result] = await db
+      .insert(marketData)
+      .values(insertData)
+      .onConflictDoUpdate({
+        target: marketData.symbol,
+        set: {
+          ...insertData,
+          lastUpdated: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  // Portfolio Metrics operations
   async getLatestPortfolioMetrics(): Promise<PortfolioMetrics | undefined> {
-    return this.portfolioMetrics;
+    const [latest] = await db
+      .select()
+      .from(portfolioMetrics)
+      .orderBy(desc(portfolioMetrics.lastUpdated))
+      .limit(1);
+    return latest;
   }
 
   async createPortfolioMetrics(insertMetrics: InsertPortfolioMetrics): Promise<PortfolioMetrics> {
-    const id = randomUUID();
-    const metrics: PortfolioMetrics = {
-      ...insertMetrics,
-      id,
-      lastUpdated: new Date().toISOString()
-    };
-    this.portfolioMetrics = metrics;
+    const [metrics] = await db.insert(portfolioMetrics).values(insertMetrics).returning();
     return metrics;
   }
 
   async updatePortfolioMetrics(insertMetrics: InsertPortfolioMetrics): Promise<PortfolioMetrics> {
-    const id = this.portfolioMetrics?.id || randomUUID();
-    const metrics: PortfolioMetrics = {
-      ...insertMetrics,
-      id,
-      lastUpdated: new Date().toISOString()
-    };
-    this.portfolioMetrics = metrics;
-    return metrics;
+    const existing = await this.getLatestPortfolioMetrics();
+    if (existing) {
+      const [updated] = await db
+        .update(portfolioMetrics)
+        .set({ ...insertMetrics, lastUpdated: new Date() })
+        .where(eq(portfolioMetrics.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      return await this.createPortfolioMetrics(insertMetrics);
+    }
   }
 
+  // System Metrics operations
   async getLatestSystemMetrics(): Promise<SystemMetrics | undefined> {
-    return this.systemMetrics;
+    const [latest] = await db
+      .select()
+      .from(systemMetrics)
+      .orderBy(desc(systemMetrics.lastUpdated))
+      .limit(1);
+    return latest;
   }
 
   async createSystemMetrics(insertMetrics: InsertSystemMetrics): Promise<SystemMetrics> {
-    const id = randomUUID();
-    const metrics: SystemMetrics = {
-      ...insertMetrics,
-      id,
-      lastUpdated: new Date().toISOString()
-    };
-    this.systemMetrics = metrics;
+    const [metrics] = await db.insert(systemMetrics).values(insertMetrics).returning();
     return metrics;
   }
 
   async updateSystemMetrics(insertMetrics: InsertSystemMetrics): Promise<SystemMetrics> {
-    const id = this.systemMetrics?.id || randomUUID();
-    const metrics: SystemMetrics = {
-      ...insertMetrics,
-      id,
-      lastUpdated: new Date().toISOString()
-    };
-    this.systemMetrics = metrics;
-    return metrics;
+    const existing = await this.getLatestSystemMetrics();
+    if (existing) {
+      const [updated] = await db
+        .update(systemMetrics)
+        .set({ ...insertMetrics, lastUpdated: new Date() })
+        .where(eq(systemMetrics.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      return await this.createSystemMetrics(insertMetrics);
+    }
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
