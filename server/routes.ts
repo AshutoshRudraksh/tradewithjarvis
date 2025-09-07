@@ -103,7 +103,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const totalAmount = parseFloat(shares) * parseFloat(price);
       
       // Check if user has enough balance for buy orders
-      if (type === 'buy' && parseFloat(portfolio.balance) < totalAmount) {
+      if (type === 'buy' && parseFloat(portfolio.balance || "0") < totalAmount) {
         return res.status(400).json({ message: "Insufficient balance" });
       }
       
@@ -128,8 +128,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Update portfolio balance
       const newBalance = type === 'buy' 
-        ? (parseFloat(portfolio.balance) - totalAmount).toString()
-        : (parseFloat(portfolio.balance) + totalAmount).toString();
+        ? (parseFloat(portfolio.balance || "0") - totalAmount).toString()
+        : (parseFloat(portfolio.balance || "0") + totalAmount).toString();
       
       await storage.updateUserPortfolio(portfolio.id, { balance: newBalance });
       
