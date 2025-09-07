@@ -80,7 +80,7 @@ export const aiAgents = pgTable("ai_agents", {
 
 export const marketData = pgTable("market_data", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  symbol: text("symbol").notNull(),
+  symbol: text("symbol").notNull().unique(),
   name: text("name").notNull(),
   price: decimal("price", { precision: 12, scale: 2 }).notNull(),
   change: decimal("change", { precision: 8, scale: 4 }).notNull(),

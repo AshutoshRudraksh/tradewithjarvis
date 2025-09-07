@@ -5,8 +5,185 @@ import { webSocketService } from "./services/websocketService";
 import { alphaVantageService } from "./services/alphaVantageService";
 import { marketDataAggregator } from "./services/marketDataAggregator";
 import { companyFundamentalsService } from "./services/companyFundamentalsService";
+import { setupAuth, isAuthenticated } from "./replitAuth";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Protected user portfolio routes
+  app.get('/api/user/portfolio', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      let portfolio = await storage.getUserPortfolio(userId);
+      
+      // Create portfolio if it doesn't exist
+      if (!portfolio) {
+        portfolio = await storage.createUserPortfolio({
+          userId,
+          balance: "100000.00",
+          totalValue: "100000.00",
+          totalGainLoss: "0.00",
+          totalGainLossPercent: "0.00"
+        });
+      }
+      
+      res.json(portfolio);
+    } catch (error) {
+      console.error("Error fetching user portfolio:", error);
+      res.status(500).json({ message: "Failed to fetch portfolio" });
+    }
+  });
+
+  app.get('/api/user/portfolio/holdings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const portfolio = await storage.getUserPortfolio(userId);
+      
+      if (!portfolio) {
+        return res.json([]);
+      }
+      
+      const holdings = await storage.getPortfolioHoldings(portfolio.id);
+      res.json(holdings);
+    } catch (error) {
+      console.error("Error fetching portfolio holdings:", error);
+      res.status(500).json({ message: "Failed to fetch holdings" });
+    }
+  });
+
+  app.get('/api/user/portfolio/trades', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const portfolio = await storage.getUserPortfolio(userId);
+      
+      if (!portfolio) {
+        return res.json([]);
+      }
+      
+      const trades = await storage.getTradingHistory(portfolio.id);
+      res.json(trades);
+    } catch (error) {
+      console.error("Error fetching trading history:", error);
+      res.status(500).json({ message: "Failed to fetch trades" });
+    }
+  });
+
+  app.post('/api/user/portfolio/trade', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { symbol, companyName, type, shares, price } = req.body;
+      
+      // Validate trade data
+      if (!symbol || !companyName || !type || !shares || !price) {
+        return res.status(400).json({ message: "Missing required trade data" });
+      }
+      
+      if (type !== 'buy' && type !== 'sell') {
+        return res.status(400).json({ message: "Trade type must be 'buy' or 'sell'" });
+      }
+      
+      const portfolio = await storage.getUserPortfolio(userId);
+      if (!portfolio) {
+        return res.status(404).json({ message: "Portfolio not found" });
+      }
+      
+      const totalAmount = parseFloat(shares) * parseFloat(price);
+      
+      // Check if user has enough balance for buy orders
+      if (type === 'buy' && parseFloat(portfolio.balance) < totalAmount) {
+        return res.status(400).json({ message: "Insufficient balance" });
+      }
+      
+      // Check if user has enough shares for sell orders
+      if (type === 'sell') {
+        const holding = await storage.getPortfolioHolding(portfolio.id, symbol);
+        if (!holding || parseFloat(holding.shares) < parseFloat(shares)) {
+          return res.status(400).json({ message: "Insufficient shares" });
+        }
+      }
+      
+      // Execute the trade
+      const trade = await storage.addTrade({
+        portfolioId: portfolio.id,
+        symbol,
+        companyName,
+        type,
+        shares,
+        price,
+        totalAmount: totalAmount.toString()
+      });
+      
+      // Update portfolio balance
+      const newBalance = type === 'buy' 
+        ? (parseFloat(portfolio.balance) - totalAmount).toString()
+        : (parseFloat(portfolio.balance) + totalAmount).toString();
+      
+      await storage.updateUserPortfolio(portfolio.id, { balance: newBalance });
+      
+      // Update or create holding
+      const existingHolding = await storage.getPortfolioHolding(portfolio.id, symbol);
+      
+      if (existingHolding) {
+        const currentShares = parseFloat(existingHolding.shares);
+        const newShares = type === 'buy' 
+          ? currentShares + parseFloat(shares)
+          : currentShares - parseFloat(shares);
+        
+        if (newShares <= 0) {
+          // Remove holding if no shares left
+          await storage.deleteHolding(portfolio.id, symbol);
+        } else {
+          // Update existing holding
+          const avgCost = type === 'buy'
+            ? ((currentShares * parseFloat(existingHolding.averageCost)) + totalAmount) / newShares
+            : parseFloat(existingHolding.averageCost);
+          
+          await storage.createOrUpdateHolding({
+            portfolioId: portfolio.id,
+            symbol,
+            companyName,
+            shares: newShares.toString(),
+            averageCost: avgCost.toString(),
+            currentPrice: price,
+            totalValue: (newShares * parseFloat(price)).toString(),
+            gainLoss: ((newShares * parseFloat(price)) - (newShares * avgCost)).toString(),
+            gainLossPercent: (((parseFloat(price) - avgCost) / avgCost) * 100).toString()
+          });
+        }
+      } else if (type === 'buy') {
+        // Create new holding for buy orders
+        await storage.createOrUpdateHolding({
+          portfolioId: portfolio.id,
+          symbol,
+          companyName,
+          shares,
+          averageCost: price,
+          currentPrice: price,
+          totalValue: totalAmount.toString(),
+          gainLoss: "0.00",
+          gainLossPercent: "0.00"
+        });
+      }
+      
+      res.json(trade);
+    } catch (error) {
+      console.error("Error executing trade:", error);
+      res.status(500).json({ message: "Failed to execute trade" });
+    }
+  });
   // API Routes
   app.get("/api/agents", async (req, res) => {
     try {
