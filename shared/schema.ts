@@ -45,8 +45,8 @@ export const portfolioHoldings = pgTable("portfolio_holdings", {
   symbol: text("symbol").notNull(),
   companyName: text("company_name").notNull(),
   shares: decimal("shares", { precision: 15, scale: 8 }).notNull(),
-  averageCost: decimal("average_cost", { precision: 12, scale: 2 }).notNull(),
-  currentPrice: decimal("current_price", { precision: 12, scale: 2 }).notNull(),
+  averageCost: decimal("average_cost", { precision: 15, scale: 4 }).notNull(),
+  currentPrice: decimal("current_price", { precision: 15, scale: 4 }).notNull(),
   totalValue: decimal("total_value", { precision: 15, scale: 2 }).notNull(),
   gainLoss: decimal("gain_loss", { precision: 15, scale: 2 }).notNull(),
   gainLossPercent: decimal("gain_loss_percent", { precision: 8, scale: 4 }).notNull(),
@@ -62,7 +62,7 @@ export const tradingHistory = pgTable("trading_history", {
   companyName: text("company_name").notNull(),
   type: text("type").notNull(), // "buy" or "sell"
   shares: decimal("shares", { precision: 15, scale: 8 }).notNull(),
-  price: decimal("price", { precision: 12, scale: 2 }).notNull(),
+  price: decimal("price", { precision: 15, scale: 4 }).notNull(),
   totalAmount: decimal("total_amount", { precision: 15, scale: 2 }).notNull(),
   timestamp: timestamp("timestamp").defaultNow(),
 });
@@ -82,11 +82,11 @@ export const marketData = pgTable("market_data", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   symbol: text("symbol").notNull().unique(),
   name: text("name").notNull(),
-  price: decimal("price", { precision: 12, scale: 2 }).notNull(),
-  change: decimal("change", { precision: 8, scale: 4 }).notNull(),
+  price: decimal("price", { precision: 15, scale: 4 }).notNull(),
+  change: decimal("change", { precision: 12, scale: 4 }).notNull(),
   changePercent: decimal("change_percent", { precision: 8, scale: 4 }).notNull(),
-  volume: decimal("volume", { precision: 15, scale: 2 }).default("0"),
-  marketCap: decimal("market_cap", { precision: 15, scale: 2 }).default("0"),
+  volume: decimal("volume", { precision: 20, scale: 2 }).default("0"),
+  marketCap: decimal("market_cap", { precision: 20, scale: 2 }).default("0"),
   lastUpdated: timestamp("last_updated").defaultNow(),
 });
 

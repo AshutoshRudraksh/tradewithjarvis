@@ -1,0 +1,33 @@
+# Development files
+replit.md
+.replit
+replit.nix
+
+# Development server
+server/vite.ts
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Local development
+.env.local
+.env.development
+
+# Node modules will be installed fresh
+node_modules/
+
+# Build artifacts that should be rebuilt
+client/dist/
+dist/
+
+# Git
+.git/
+.gitignore
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
